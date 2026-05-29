@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>하나투어 프리미엄 맞춤여행 견적서 자동 생성기 (다이내믹 에디션)</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+        body { margin: 0; padding: 0; background-color: #f0f2f5; display: flex; height: 100vh; overflow: hidden; }
+        
+        .editor-sidebar { width: 460px; background-color: #ffffff; border-right: 1px solid #e0e0e0; display: flex; flex-direction: column; height: 100%; box-shadow: 2px 0 10px rgba(0,0,0,0.05); z-index: 10; }
+        .editor-header { background-color: #4F359B; color: #ffffff; padding: 20px; font-weight: bold; font-size: 16px; text-align: center; letter-spacing: -0.5px; }
+        
+        .gemini-btn-area { padding: 15px 15px; background-color: #f4f0ff; border-bottom: 1px solid #e0e0e0; }
+        .btn-group-row { display: flex; gap: 8px; width: 100%; }
+        .ai-link-btn { flex: 1; color: #ffffff; border: none; padding: 10px 4px; font-size: 11.5px; font-weight: bold; border-radius: 6px; cursor: pointer; text-align: center; text-decoration: none; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ai-link-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-gemini { background: linear-gradient(135deg, #1a73e8, #4f359b); }
+        .btn-chatgpt { background: linear-gradient(135deg, #10a37f, #4f359b); }
+        
+        .editor-body { padding: 20px; overflow-y: auto; flex: 1; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 13px; font-weight: bold; color: #4F359B; margin-bottom: 6px; }
+        
+        .label-flex-box { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .label-flex-box label { margin-bottom: 0; }
+        
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px; border: 1px solid #cccccc; border-radius: 6px; font-size: 13px; transition: border 0.2s; }
+        .form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: #4F359B; outline: none; }
+        .row { display: flex; gap: 10px; }
+        .row .form-group { flex: 1; }
+        
+        .section-title-area { display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed #e0e0e0; margin: 20px 0 10px 0; padding-top: 15px; }
+        .section-title-area strong { font-size: 14px; color: #333; }
+        .btn-ctrl-box { display: flex; gap: 5px; }
+        .btn-small { padding: 4px 8px; font-size: 11px; font-weight: bold; border-radius: 4px; border: 1px solid #ccc; cursor: pointer; background: #fff; }
+        .btn-small.add { border-color: #4F359B; color: #4F359B; }
+        .btn-small.add:hover { background: #f4f0ff; }
+        .btn-small.del { border-color: #c82333; color: #c82333; }
+        .btn-small.del:hover { background: #fff0f2; }
+        .btn-small.emoji-picker-btn { border-color: #ffa500; color: #ff8c00; background: #fff; }
+        .btn-small.emoji-picker-btn:hover { background: #fff8ee; }
+        
+        .status-bar { padding: 15px; text-align: center; background: #f8f9fa; border-top: 1px solid #e0e0e0; font-size: 12px; color: #666; font-weight: bold; }
+        
+        .preview-container { flex: 1; height: 100%; overflow-y: auto; padding: 40px 20px; display: flex; justify-content: center; position: relative; }
+        .print-btn-wrapper { position: fixed; top: 20px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; width: 220px; }
+        .btn-print { width: 100%; background-color: #007bff; color: #ffffff; border: none; padding: 12px 15px; font-size: 13px; font-weight: bold; border-radius: 6px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); text-align: center; transition: background 0.2s; }
+        .btn-print:hover { background-color: #0056b3; }
+
+        .emoji-popup-box {
+            position: fixed; left: 470px; top: 150px; width: 380px; background: #ffffff; 
+            border: 2px solid #4F359B; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); 
+            z-index: 1000; display: none; flex-direction: column;
+        }
+        .emoji-popup-header { background: #4F359B; color: #fff; padding: 10px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .emoji-popup-close { cursor: pointer; font-size: 14px; background: none; border: none; color: #fff; }
+        
+        .emoji-tabs { display: flex; background: #f1edfaff; border-bottom: 1px solid #ddd; flex-wrap: nowrap; }
+        .emoji-tab-btn { flex: 1; padding: 8px 2px; font-size: 10.5px; background: none; border: none; cursor: pointer; text-align: center; white-space: nowrap; }
+        .emoji-tab-btn.active { background: #fff; font-weight: bold; color: #4F359B; border-bottom: 2px solid #4F359B; }
+        .emoji-grid { padding: 10px; height: 180px; overflow-y: auto; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; font-size: 20px; text-align: center; }
+        .emoji-item { cursor: pointer; padding: 3px; border-radius: 4px; }
+        .emoji-item:hover { transform: scale(1.3); background: #f4f0ff; }
+
+        .info-modal-box { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px; background: #ffffff; border: 2px solid #4F359B; border-radius: 10px; box-shadow: 0 5px 25px rgba(0,0,0,0.25); z-index: 2000; display: none; flex-direction: column; }
+        .info-modal-header { background: #4F359B; color: #fff; padding: 12px 15px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .info-modal-body { padding: 18px; font-size: 12.5px; color: #444; line-height: 1.6; }
+        .info-modal-body ol { margin: 0 0 12px 0; padding-left: 20px; }
+        .info-modal-body li { margin-bottom: 6px; white-space: normal; } 
+        .info-modal-close-btn { width: 100%; background: #6c757d; color: #fff; border: none; padding: 8px; font-size: 12px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-top: 8px; }
+        .info-modal-close-btn:hover { background: #5a6268; }
+
+        .img-type-tabs { display: flex; gap: 5px; margin-bottom: 6px; }
+        .img-type-btn { flex: 1; padding: 6px; font-size: 11px; font-weight: bold; border: 1px solid #ccc; background: #f8f9fa; border-radius: 4px; cursor: pointer; }
+        .img-type-btn.active { background: #4F359B; color: #fff; border-color: #4F359B; }
+
+        .toast-msg { display: none; position: fixed; bottom: 20px; left: 230px; transform: translateX(-50%); background: #333; color: white; padding: 8px 16px; border-radius: 4px; z-index: 1001; font-size: 12px; }
+
+        @media print {
+            @page { size: A4; margin: 15mm 10mm; }
+            html, body { width: 100%; height: auto; background-color: #ffffff; overflow: visible; }
+            .editor-sidebar, .print-btn-wrapper, .emoji-popup-box, .toast-msg, .info-modal-box { display: none !important; }
+            .preview-container { padding: 0; margin: 0; width: 100%; display: block; overflow: visible; background: #fff; }
+            #proposal-page { box-shadow: none !important; margin: 0 auto !important; border-radius: 0 !important; width: 100% !important; max-width: 100% !important; }
+            .day-card, .hotel-card { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="emojiPopup" class="emoji-popup-box">
+        <div class="emoji-popup-header">
+            <span>✨ 클릭 시 본문 복사용 이모지 자동 복사</span>
+            <button class="emoji-popup-close" onclick="toggleEmojiPopup()">✕</button>
+        </div>
+        <div class="emoji-tabs">
+            <button class="emoji-tab-btn active" onclick="switchEmojiTab('travel', this)">✈️ 여행/교통</button>
+            <button class="emoji-tab-btn" onclick="switchEmojiTab('food', this)">🍔 미식/음식</button>
+            <button class="emoji-tab-btn" onclick="switchEmojiTab('nature', this)">🏔️ 자연/힐링</button>
+            <button class="emoji-tab-btn" onclick="switchEmojiTab('custom', this)">🐠 바다/동물</button>
+        </div>
+        <div id="emojiGridBox" class="emoji-grid"></div>
+    </div>
+
+    <div id="imageInfoModal" class="info-modal-box">
+        <div class="info-modal-header">
+            <span>🖼️ 웹 이미지 주소(URL) 복사 방법</span>
+            <button class="emoji-popup-close" onclick="toggleInfoModal(false)">✕</button>
+        </div>
+        <div class="info-modal-body">
+            <ol>
+                <li>포털 사이트나 이미지 사이트에서 필요한 이미지를 검색합니다.</li>
+                <li>마음에 드는 이미지를 마우스 <strong>우클릭</strong>합니다.</li>
+                <li>메뉴창에서 <strong>[이미지 주소 복사(Copy Image Address)]</strong>를 클릭합니다.</li>
+                <li>입력창 영역에 그대로 붙여넣기(Ctrl+V) 하시면 적용됩니다.</li>
+            </ol>
+            <p style="margin: 0 0 4px 0; color: #c82333; font-weight: bold; font-size: 11.5px;">⚠️ 확장자 주의: 주소 끝이 .jpg, .png 등 이미지 파일이어야 연동됩니다.</p>
+            <p style="margin: 0; color: #cca300; font-weight: bold; font-size: 11.5px;">🔒 저작권 주의: 상업 배포 시 저작권 프리 이미지 사용을 권장합니다.</p>
+            <button class="info-modal-close-btn" onclick="toggleInfoModal(false)">닫기</button>
+        </div>
+    </div>
+
+    <div id="toastNotification" class="toast-msg">복사/처리되었습니다!</div>
+
+    <div class="editor-sidebar">
+        <div class="editor-header">📋 하나투어 프리미엄 맞춤여행 입력 양식</div>
+        
+        <div style="padding: 15px; background-color: #f8f9fa; border-bottom: 1px solid #e0e0e0;">
+            <div style="font-size: 12px; font-weight: bold; color: #4F359B; margin-bottom: 8px;">💾 견적 템플릿 보관함</div>
+            <div style="display: flex; gap: 5px; margin-bottom: 8px;">
+                <input type="text" id="inp-template-name" placeholder="저장할 행사명 입력 (예: A행사)" style="flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
+                <button class="btn-small add" onclick="saveTemplate()" style="padding: 0 15px;">저장</button>
+            </div>
+            <div style="display: flex; gap: 5px;">
+                <select id="sel-template-list" style="flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
+                    <option value="">불러올 행사 선택</option>
+                </select>
+                <button class="btn-small add" onclick="loadTemplate()" style="padding: 0 10px;">불러오기</button>
+                <button class="btn-small del" onclick="deleteTemplate()" style="padding: 0 10px;">삭제</button>
+            </div>
+        </div>
+        
+        <div class="gemini-btn-area">
+            <div class="btn-group-row">
+                <a href="https://gemini.google.com" target="_blank" class="ai-link-btn btn-gemini" onclick="copyPromptToClipboard(event, 'Gemini')">✨ Gemini 열기 & 프롬프트 복사</a>
+                <a href="https://chatgpt.com" target="_blank" class="ai-link-btn btn-chatgpt" onclick="copyPromptToClipboard(event, 'ChatGPT')">💬 ChatGPT 열기 & 프롬프트 복사</a>
+            </div>
+        </div>
+
+        <div class="editor-body" id="editor-form-root">
+            <div class="row">
+                <div class="form-group"><label>고객명</label><input type="text" id="inp-client" value="OOO 귀하"></div>
+                <div class="form-group"><label>견적일</label><input type="text" id="inp-date" value=""></div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>여행지</label><input type="text" id="inp-destination" value="홍콩 / 마카오"></div>
+                <div class="form-group"><label>여행 속성</label><input type="text" id="inp-attr" value="단독 맞춤여행"></div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>총 결제 금액 (1인 기준)</label><input type="text" id="inp-price" value="₩ 2,500,000"></div>
+                <div class="form-group"><label>총 인원수</label><input type="text" id="inp-total-people" value="4명"></div>
+            </div>
+            
+            <div style="border-top: 1px dashed #e0e0e0; margin: 5px 0; padding-top: 10px;"><strong style="font-size:13px; color:#333;">🖼️ 상단 대표 이미지 설정</strong></div>
+            <div class="form-group">
+                <div class="label-flex-box">
+                    <label>여행 대표 이미지 입력/첨부</label>
+                    <button class="btn-small" style="border-color:#4F359B; color:#4F359B;" onclick="toggleInfoModal(true); return false;">💡 방법</button>
+                </div>
+                <div class="img-type-tabs">
+                    <button type="button" class="img-type-btn active" id="btn-img-url" onclick="switchImageType('url')">🌐 웹 주소(URL)</button>
+                    <button type="button" class="img-type-btn" id="btn-img-file" onclick="switchImageType('file')">📂 파일 첨부</button>
+                </div>
+                
+                <div id="wrapper-banner-url">
+                    <input type="text" id="inp-banner-img" value="https://cdn.tripstore.kr/IMAGE/4cc26599af682e1e11bea4325ff92b3d.jpg?q=85&w=1440">
+                </div>
+                <div id="wrapper-banner-file" style="display: none;">
+                    <input type="file" id="inp-banner-file" accept="image/*" onchange="handleBannerFileSelect(this)">
+                </div>
+
+                <div style="margin-top: 8px; display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 11px; color: #666; font-weight: bold; white-space: nowrap; width: 110px;">↕️ 상하 위치 조정:</span>
+                    <input type="range" id="inp-banner-position" min="0" max="100" value="50" style="flex: 1;" oninput="updateImageTransform()">
+                </div>
+
+                <div style="margin-top: 6px; display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 11px; color: #666; font-weight: bold; white-space: nowrap; width: 110px;">🔍 이미지 배율 조정:</span>
+                    <input type="range" id="inp-banner-size" min="100" max="200" value="100" style="flex: 1;" oninput="updateImageTransform()">
+                </div>
+            </div>
+
+            <div style="border-top: 1px dashed #e0e0e0; margin: 15px 0; padding-top: 10px;"><strong style="font-size:13px; color:#333;">✈️ 항공권 스케줄 및 비행시간 설정</strong></div>
+            <div style="margin-bottom: 10px; padding: 10px; background: #f8f9fa; border-radius: 6px;">
+                <span style="font-size: 12px; font-weight: bold; color: #4F359B; display: block; margin-bottom: 8px;">[출국 편 정보]</span>
+                <div class="form-group"><label>항공사 / 편명</label><input type="text" id="inp-air1-name" value="OO항공 00123"></div>
+                <div class="form-group"><label>구간 및 스케줄</label><input type="text" id="inp-air1-schedule" value="인천(ICN) → OO(ABC) | 10:00 → 13:15"></div>
+                <div class="form-group"><label>실제 비행시간 직접 입력</label><input type="text" id="inp-air1-time" value="4시간 15분"></div>
+            </div>
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 6px;">
+                <span style="font-size: 12px; font-weight: bold; color: #4F359B; display: block; margin-bottom: 8px;">[귀국 편 정보]</span>
+                <div class="form-group"><label>항공사 / 편명</label><input type="text" id="inp-air2-name" value="OO항공 00123"></div>
+                <div class="form-group"><label>구간 및 스케줄</label><input type="text" id="inp-air2-schedule" value="OO(ABC) → 인천(ICN) | 14:05 → 18:35"></div>
+                <div class="form-group"><label>실제 비행시간 직접 입력</label><input type="text" id="inp-air2-time" value="3시간 30분"></div>
+            </div>
+
+            <div class="section-title-area">
+                <strong>🏨 호텔 정보 설정</strong>
+                <div class="btn-ctrl-box">
+                    <button class="btn-small add" onclick="addHotelField()">+ 호텔 추가</button>
+                    <button class="btn-small del" onclick="removeHotelField()">- 호텔 삭제</button>
+                </div>
+            </div>
+            <div id="hotel-fields-container"></div>
+
+            <div class="section-title-area">
+                <strong>📅 일차별 세부 일정</strong>
+                <div class="btn-ctrl-box">
+                    <button class="btn-small emoji-picker-btn" onclick="toggleEmojiPopup()">✨ 이모지 팝업창</button>
+                    <button class="btn-small add" onclick="addDayField()">+ 일차 추가</button>
+                    <button class="btn-small del" onclick="removeDayField()">- 일차 삭제</button>
+                </div>
+            </div>
+            <div id="day-fields-container"></div>
+
+            <div style="border-top: 1px dashed #e0e0e0; margin: 15px 0; padding-top: 10px;"><strong style="font-size:13px; color:#333;">📢 포함 / 불포함 사항</strong></div>
+            <div class="form-group"><label>🔵 포함 사항 (엔터 구분)</label><textarea id="inp-inc" rows="3">왕복 국제선 항공권 (택스 및 유류할증료 포함)&#10;마카오 최고급 베네시안 호텔 3박 숙박&#10;일정 내 기재된 관광지 입장료 및 체험 비용&#10;홍콩-마카오 간 고속 페리 편도 탑승권&#10;강주아오 대교 이동 전용 셔틀 버스 티켓&#10;전 일정 현지 기사 및 가이드 팁 일체 포함</textarea></div>
+            <div class="form-group"><label>🔴 불포함 사항 (엔터 구분)</label><textarea id="inp-exc" rows="2">개인 용도의 여비 및 쇼핑 비용&#10;호텔 객실 팁 및 개인 매너 팁&#10;일정 표기 외 개별 식음료 및 자유 시간 지출 비용</textarea></div>
+            <div class="row">
+                <div class="form-group"><label>담당자</label><input type="text" id="inp-staff" value="영업7팀 박하나 과장"></div>
+                <div class="form-group"><label>연락처</label><input type="text" id="inp-phone" value="[PHONE_NUMBER]"></div>
+            </div>
+        </div>
+        
+        <div class="status-bar">⚡ 실시간 화면 자동 연동 중</div>
+    </div>
+
+    <div class="preview-container">
+        <div class="print-btn-wrapper">
+            <button class="btn-print" onclick="window.print()">🖨️ 페이지 인쇄 / PDF 저장</button>
+        </div>
+        
+        <div id="proposal-page" style="width: 100%; max-width: 760px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); overflow: hidden; box-sizing: border-box; height: fit-content;">
+            
+            <div id="view-banner" style="width: 100%; height: 200px; background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.65)), url(''); background-size: cover; background-position: center 50%; padding: 25px 40px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: space-between; position: relative;">
+                <div>
+                    <div style="font-size: 11px; color: #ffffff; font-weight: bold; letter-spacing: 1.5px; margin-bottom: 4px; text-shadow: 1px 1px 3px rgba(0,0,0,0.6);">HANATOUR PREMIUM</div>
+                    <h1 style="margin: 0; font-size: 26px; color: #ffffff; font-weight: 800; text-shadow: 1px 1px 5px rgba(0,0,0,0.7); letter-spacing: -0.5px;">하나투어 맞춤여행 견적서</h1>
+                </div>
+                <div style="color: #ffffff; font-size: 13px; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); margin-bottom: 4px;">
+                    <strong>견적 발행일:</strong> <span id="view-date"></span>
+                </div>
+            </div>
+
+            <div id="proposal-main-content" style="padding: 30px 40px 40px 40px; background-color: #ffffff;">
+                
+                <div style="width: 100%; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 4px 12px rgba(79,53,155,0.04); margin-bottom: 30px; display: flex; overflow: hidden;">
+                    <div style="flex: 1.2; padding: 15px 25px; background: linear-gradient(to right, #ffffff, #fdfbfb);">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px;">
+                            <div style="border-bottom: 1px solid #f1f5f9; padding-bottom: 4px;">
+                                <div style="font-size: 10px; color: #4F359B; font-weight: bold; text-transform: uppercase; margin-bottom: 2px;">📍 MAIN DESTINATION</div>
+                                <div id="view-destination" style="font-size: 14px; color: #1e293b; font-weight: 800;"></div>
+                            </div>
+                            <div style="border-bottom: 1px solid #f1f5f9; padding-bottom: 4px;">
+                                <div style="font-size: 10px; color: #4F359B; font-weight: bold; margin-bottom: 2px;">💎 TOUR CATEGORY</div>
+                                <div id="view-attr" style="font-size: 13px; color: #334155; font-weight: bold;"></div>
+                            </div>
+                            <div style="grid-column: span 2; padding-top: 2px;">
+                                <div style="font-size: 10px; color: #4F359B; font-weight: bold; margin-bottom: 2px;">👤 DEAR CLIENT</div>
+                                <div style="font-size: 14px; color: #1e293b; font-weight: 800;"><span id="view-client" style="color: #4F359B;"></span> <span style="font-size: 12px; font-weight: normal; color: #64748b; margin-left: 6px;">[총 예약 인원: <span id="view-total-people" style="font-weight: bold; color: #1e293b;"></span>]</span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="flex: 0.8; background: linear-gradient(135deg, #5c42b0, #4F359B); color: #ffffff; padding: 15px 25px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-left: 1px solid #eaeaea; text-align: center; position: relative;">
+                        <div style="font-size: 11px; opacity: 0.85; margin-bottom: 4px; font-weight: bold; letter-spacing: 0.5px;">총 합계 금액 (1인 현금 기준)</div>
+                        <div id="view-price" style="font-size: 24px; font-weight: 900; letter-spacing: -0.5px; text-shadow: 0 2px 4px rgba(0,0,0,0.15);"></div>
+                    </div>
+                </div>
+
+                <h2 style="font-size: 16px; color: #111111; border-left: 4px solid #4F359B; padding-left: 10px; margin: 0 0 15px 0; font-weight: bold;">항공권 정보</h2>
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; border: 1px solid #eaeaea; font-size: 12px;">
+                    <thead>
+                        <tr style="background-color: #f4f6f9; border-bottom: 1px solid #eaeaea; height: 32px;">
+                            <th style="padding: 8px; color: #444444; font-weight: bold; text-align: center; width: 10%;">여정</th>
+                            <th style="padding: 8px; color: #444444; font-weight: bold; text-align: left; width: 30%;">항공사 / 편명</th>
+                            <th style="padding: 8px; color: #444444; font-weight: bold; text-align: center; width: 45%;">구간 및 스케줄 (현지시각 기준)</th>
+                            <th style="padding: 8px; color: #444444; font-weight: bold; text-align: center; width: 15%;">비행시간</th>
+                        </tr>
+                    </thead>
+                    <tbody id="view-flight-table"></tbody>
+                </table>
+
+                <h2 style="font-size: 16px; color: #111111; border-left: 4px solid #4F359B; padding-left: 10px; margin: 0 0 15px 0; font-weight: bold;">주요 일정 안내 (Daily Itinerary)</h2>
+                <div id="view-itinerary-box" style="margin-bottom: 25px;"></div>
+
+                <h2 style="font-size: 16px; color: #111111; border-left: 4px solid #4F359B; padding-left: 10px; margin: 0 0 15px 0; font-weight: bold;">호텔 정보</h2>
+                <div id="view-hotels-box" style="margin-bottom: 25px;"></div>
+
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed;">
+                    <tr>
+                        <td style="width: 49%; vertical-align: top; background-color: #f0f4ff; border: 1px solid #d0daff; border-radius: 8px; padding: 12px 15px; box-sizing: border-box;">
+                            <div style="font-size: 13px; color: #0056b3; font-weight: bold; margin-bottom: 6px;">🔵 포함 사항</div>
+                            <ul id="view-inc-list" style="margin: 0; padding-left: 15px; font-size: 11px; color: #444444; line-height: 1.3; list-style-type: none;"></ul>
+                        </td>
+                        <td style="width: 2%;"></td>
+                        <td style="width: 49%; vertical-align: top; background-color: #fff0f2; border: 1px solid #ffcbd2; border-radius: 8px; padding: 12px 15px; box-sizing: border-box;">
+                            <div style="font-size: 13px; color: #c82333; font-weight: bold; margin-bottom: 6px;">🔴 불포함 사항</div>
+                            <ul id="view-exc-list" style="margin: 0; padding-left: 15px; font-size: 11px; color: #444444; line-height: 1.3; list-style-type: none;"></ul>
+                        </td>
+                    </tr>
+                </table>
+
+                <div style="background-color: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; padding: 12px 15px; margin-bottom: 25px; font-size: 11px; color: #555555; line-height: 1.6;">
+                    <p style="margin: 0;">※ 항공 및 지상 실시간 조건이며, 인원수 및 일정 변경 시 요금 변동 있습니다.</p>
+                    <p style="margin: 3px 0 0 0;">※ 체결 이후, 계약금 입금 1주일내 요청드립니다.</p>
+                </div>
+
+                <div style="background-color: #4F359B; border-radius: 8px; padding: 15px 20px; color: #ffffff; display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+                    <div>
+                        <div style="font-size: 11px; opacity: 0.8; margin-bottom: 2px;">하나투어 공식인증예약센터</div>
+                        <div id="view-staff-name" style="font-size: 14px; font-weight: bold;"></div>
+                    </div>
+                    <div>
+                        <div id="view-phone-num" style="font-size: 12px; font-weight: bold; background-color: rgba(255,255,255,0.15); padding: 5px 10px; border-radius: 4px;"></div>
+                    </div>
+                </div>
+
+                <div style="padding-top: 15px; border-top: 1px solid #eaeaea; display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div style="text-align: left;">
+                        <img id="view-footer-logo" src="하나투어CI.jpg" alt="하나투어 로고" style="height: 28px; width: auto; object-fit: contain; display: block; margin-bottom: 8px;">
+                        <div style="font-size: 10px; color: #999999; letter-spacing: 0.5px;">COPYRIGHTⓒ 하나투어 영업본부</div>
+                    </div>
+                    <div style="font-size: 8.8px; color: #777777; line-height: 1.5; text-align: right; border-left: 1px solid #eef2f6; padding-left: 15px; max-width: 480px; letter-spacing: -0.2px;">
+                        <div>• 소비자중심경영(CCM) 7회 연속 인증 및 2025년 '명예의 전당’ 포상 (공정거래위원장 표창)</div>
+                        <div>• 대한민국 브랜드 대상 2023년 최우수상 (국무총리상) 수상</div>
+                        <div>• 고객만족도 한국산업 고객만족도 여행사 부문 14년 연속 1위</div>
+                        <div>• 한국서비스품질지수 2025년 여행사 부문 4년 연속 1위</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let dayCount = 0;
+        let hotelCount = 0;
+        let bannerImageType = 'url';
+        let bannerUploadedBase64 = '';
+        let toastTimer = null;
+        const TPL_PREFIX = 'hanatour_tpl_'; // 템플릿 저장소 식별자
+
+        const emojiDataPool = {
+            travel: ['✈️','🌴','🏖️','🏙️','🏛️','🚢','🛍️','⛪','🏡','🍷','📸','🎡','🚞','🗺️','🎫','🛎️','🚕','🗼','🌉','🧳','🛫','🛬','🏨','🎡'],
+            food: ['🍔','🍟','🍕','🌭','🥪','🌮','🌯','🍳','🍲','🍿','🍱','🍘','🍢','🍣','🍤','🍥','🥮','🍡','🥟','🍦','🍰','🍩','🍪','☕'],
+            nature: ['🏔️','⛰️','🌋','🗻','🏕️','⛺','🌲','🌳','🌴','🌵','🌿','☘️','🍀','🍁','🍂','🍃','🍁','🌻','🌸','🌹','🌊','🌅','🌃','🌠','☀️','🌙','🌟','⭐'],
+            custom: ['🐬','🐋','🦈','🪼','🐡','🐠','🐟','🐙','🦑','waves','⚓','🏝️','⛵','🌌','🦁','🐯','🐼','🐨','🦊','🐻']
+        };
+        const travelEmojis = ['🌴', '🏖️', '🏙️', '🏛️', '🚢', '🛍️', '⛪', '🥮', '🏡', '🍷', '📸', '🎡', '🚞', '✈️', '🗺️', '🎫', '🛎️', '🚕', '🗼', '🌉', '🏔️', '🎏', '🧳'];
+        const $ = (id) => document.getElementById(id);
+
+        function getTodayFormatted() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            return `${yyyy}년 ${mm}월 ${dd}일`;
+        }
+
+        function getRandomEmoji() {
+            return travelEmojis[Math.floor(Math.random() * travelEmojis.length)];
+        }
+
+        function normalizeBulletText(text) { return text.replace(/^•\s*/, '').trim(); }
+        function nlToListHTML(text) {
+            return text.split('\n').map(line => normalizeBulletText(line)).filter(Boolean).map(item => `<li style="margin-bottom: 1px;">• ${item}</li>`).join('');
+        }
+
+        function toggleEmojiPopup() {
+            const popup = $('emojiPopup');
+            const isOpen = popup.style.display === 'flex';
+            popup.style.display = isOpen ? 'none' : 'flex';
+            if (!isOpen) switchEmojiTab('travel', document.querySelector('.emoji-tab-btn'));
+        }
+
+        function toggleInfoModal(isOpen) { $('imageInfoModal').style.display = isOpen ? 'flex' : 'none'; }
+
+        function switchEmojiTab(category, btnElement) {
+            document.querySelectorAll('.emoji-tab-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+            $('emojiGridBox').innerHTML = emojiDataPool[category].map(emoji => `<span class="emoji-item" data-emoji="${emoji}">${emoji}</span>`).join('');
+        }
+
+        $('emojiGridBox').addEventListener('click', (e) => {
+            const item = e.target.closest('.emoji-item');
+            if (!item) return;
+            const emoji = item.dataset.emoji;
+            navigator.clipboard.writeText(emoji);
+            showToastNotification(`이모지 (${emoji})가 복사되었습니다.`);
+        });
+
+        function initRealtimeBridge() {
+            $('editor-form-root').addEventListener('input', updateProposal);
+        }
+
+        function copyPromptToClipboard(event, aiName) {
+            // ... (기존 프롬프트 코드 생략 없이 동일 적용) ...
+            const promptText = `너는 여행사에서 상품 기획 및 고객 안내 문서를 담당하는 전문 카피라이터이자 여행 플래너야.
+내가 제공하는 [기존 일정]을 분석하여 아래 [변환 가이드라인]과 [출력 양식]에 맞게, 가독성이 높고 실제 여행사 상품 안내문처럼 자연스럽고 매력적인 일정표로 변환해줘.
+
+[중요 규칙]
+입력 일정은 표, 메모식, 줄글, 키워드 나열 등 어떤 형태로 들어와도 자동으로 구조를 분석할 것.
+날짜 표기가 없더라도 이동 흐름과 문맥을 기준으로 1일차, 2일차 등으로 자연스럽게 구분할 것.
+시간표(예: 09:00 조식 / 13:00 관광)가 있을 경우 시간 흐름에 맞춰 정리할 것.
+도시 이동, 교통수단, 관광지, 식사, 자유시간, 체크인/체크아웃 등을 자동 분류할 것.
+단순 키워드 나열도 자연스러운 여행 안내 문장으로 재구성할 것.
+출력은 반드시 아래 [출력 양식] 형식을 유지할 것.
+절대 표(TABLE) 형식으로 출력하지 말 것.
+각 일차별 최소 2개 이상의 불릿을 작성할 것.
+일정이 짧더라도 여행 상품 소개 문구처럼 풍성하게 보완할 것.
+입력 정보가 부족한 경우 일반적인 여행 동선을 기반으로 자연스럽게 보완할 것.
+불필요한 설명 없이 결과만 출력할 것.
+
+[출력 양식 예시]
+📅 [1일차] 설렘 가득한 출발 & 도심 첫 만남
+• ✈️ 인천국제공항 도착 후 가이드 미팅 및 출국 수속 진행
+• 🚌 호텔 이동 후 체크인 및 휴식
+• 🌃 도심 야경 명소 탐방과 자유시간 즐기기
+📅 [2일차] 역사와 미식이 어우러진 시내 관광
+• 🏛️ 대표 문화유적과 랜드마크 관광
+
+[기존 일정]
+[여기에 변환할 일정을 입력]`;
+
+            navigator.clipboard.writeText(promptText.trim());
+            alert(`✅ 프롬프트가 복사되었습니다!\n\n새로 열린 ${aiName} 입력창에 붙여넣기(Ctrl+V) 하여 사용하세요.`);
+        }
+
+        function showToastNotification(msg) {
+            const toast = $('toastNotification');
+            toast.innerText = msg;
+            toast.style.display = 'block';
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 2500);
+        }
+
+        function addDayField(initialValue = '') {
+            dayCount++;
+            const container = $('day-fields-container');
+            const div = document.createElement('div');
+            div.className = 'form-group'; div.id = `day-field-${dayCount}`;
+            const defaultText = initialValue || `📅 [${dayCount}일차] 일정 제목 입력 ${getRandomEmoji()}\n• 명소 및 투어 일정 내용을 적어주세요 ${getRandomEmoji()}`;
+            div.innerHTML = `<label>${dayCount}일차 일정</label><textarea id="inp-day${dayCount}" rows="3">${defaultText}</textarea>`;
+            container.appendChild(div);
+            updateProposal();
+        }
+
+        function removeDayField() {
+            if (dayCount <= 1) return;
+            const field = $(`day-field-${dayCount}`);
+            if (field) field.remove();
+            dayCount--;
+            updateProposal();
+        }
+
+        function addHotelField(name = '', room = '', duration = '', img = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=400&q=80') {
+            hotelCount++;
+            const container = $('hotel-fields-container');
+            const div = document.createElement('div');
+            div.className = 'hotel-input-block'; div.id = `hotel-field-${hotelCount}`;
+            div.style.borderBottom = '1px dashed #ddd'; div.style.marginBottom = '10px'; div.style.paddingBottom = '10px';
+            div.innerHTML = `
+                <div class="form-group"><label>Hotel ${hotelCount} 명칭</label><input type="text" id="inp-hotel-name-${hotelCount}" value="${name || '마카오 베네시안 호텔 (The Venetian Macao Resort Hotel)'}"></div>
+                <div class="row">
+                    <div class="form-group"><label>객실 타입</label><input type="text" id="inp-hotel-room-${hotelCount}" value="${room || '로열 디럭스 스위트'}"></div>
+                    <div class="form-group"><label>숙박 기간</label><input type="text" id="inp-hotel-duration-${hotelCount}" value="${duration || '3박 4일'}"></div>
+                </div>
+                <div class="form-group">
+                    <div class="label-flex-box"><label>호텔 이미지 (웹 주소 URL)</label><button class="btn-small" style="border-color:#4F359B; color:#4F359B;" onclick="toggleInfoModal(true); return false;">💡 방법</button></div>
+                    <input type="text" id="inp-hotel-img-${hotelCount}" value="${img}">
+                </div>
+            `;
+            container.appendChild(div);
+            updateProposal();
+        }
+
+        function removeHotelField() {
+            if (hotelCount <= 1) return;
+            const field = $(`hotel-field-${hotelCount}`);
+            if (field) field.remove();
+            hotelCount--;
+            updateProposal();
+        }
+
+        function switchImageType(type) {
+            bannerImageType = type;
+            $('btn-img-url').classList.toggle('active', type === 'url');
+            $('btn-img-file').classList.toggle('active', type === 'file');
+            $('wrapper-banner-url').style.display = type === 'url' ? 'block' : 'none';
+            $('wrapper-banner-file').style.display = type === 'file' ? 'block' : 'none';
+            updateProposal();
+        }
+
+        function handleBannerFileSelect(input) {
+            const file = input.files && input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => { bannerUploadedBase64 = e.target.result; updateProposal(); };
+            reader.readAsDataURL(file);
+        }
+
+        function updateImageTransform() {
+            const positionVal = $('inp-banner-position').value;
+            const sizeVal = $('inp-banner-size').value;
+            const bannerView = $('view-banner');
+            bannerView.style.backgroundPosition = `center ${positionVal}%`;
+            bannerView.style.backgroundSize = `${sizeVal}%`;
+        }
+
+        // --- 렌더링 함수군 (최적화 적용) ---
+        const renderBasicInfo = () => {
+            const map = {
+                'inp-client': 'view-client', 'inp-total-people': 'view-total-people', 'inp-date': 'view-date',
+                'inp-destination': 'view-destination', 'inp-attr': 'view-attr', 'inp-price': 'view-price', 'inp-staff': 'view-staff-name'
+            };
+            Object.keys(map).forEach(inp => $(map[inp]).innerText = $(inp).value);
+            $('view-phone-num').innerText = "📞 문의: " + $('inp-phone').value;
+        };
+
+        const renderBanner = () => {
+            const bgImgUrl = bannerImageType === 'url' ? $('inp-banner-img').value : (bannerUploadedBase64 || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="%23ccc"/></svg>');
+            $('view-banner').style.backgroundImage = `linear-gradient(to bottom, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.65)), url('${bgImgUrl}')`;
+            updateImageTransform();
+        };
+
+        const renderFlights = () => {
+            const rows = [
+                { type: '출국', name: $('inp-air1-name').value, schedule: $('inp-air1-schedule').value, time: $('inp-air1-time').value },
+                { type: '귀국', name: $('inp-air2-name').value, schedule: $('inp-air2-schedule').value, time: $('inp-air2-time').value }
+            ];
+            $('view-flight-table').innerHTML = rows.map((r, i) => `
+                <tr${i === 0 ? ' style="border-bottom: 1px solid #eaeaea;"' : ''}>
+                    <td style="padding: 10px; text-align: center; color: #666666;">${r.type}</td>
+                    <td style="padding: 10px; font-weight: bold; color: #222222;">${r.name}</td>
+                    <td style="padding: 10px; text-align: center; font-weight: bold;"><span style="color:#4F359B; font-size:12px;">${r.schedule}</span></td>
+                    <td style="padding: 10px; text-align: center; font-weight: bold; color: #007bff;">${r.time}</td>
+                </tr>`).join('');
+        };
+
+        const renderItinerary = () => {
+            let html = '';
+            for (let i = 1; i <= dayCount; i++) {
+                const lines = $(`inp-day${i}`)?.value.trim().split('\n').filter(l => l.trim());
+                if (!lines || !lines.length) continue;
+                const title = lines[0], listItems = lines.slice(1).map(normalizeBulletText).filter(Boolean).map(item => `<li style="margin-bottom: 4px;">• ${item}</li>`).join('');
+                html += `
+                    <div class="day-card" style="margin-bottom: 12px; border: 1px solid #eaeaea; border-radius: 6px; overflow: hidden;">
+                        <div style="background-color: #4F359B; color: #ffffff; padding: 8px 15px; font-weight: bold; font-size: 13px;">${title}</div>
+                        <div style="padding: 10px 15px; background-color: #fafafa;"><ul style="margin: 0; padding-left: 0; font-size: 12px; color: #444444; list-style-type: none;">${listItems}</ul></div>
+                    </div>`;
+            }
+            $('view-itinerary-box').innerHTML = html;
+        };
+
+        const renderHotels = () => {
+            let html = '';
+            for (let i = 1; i <= hotelCount; i++) {
+                const els = ['name', 'room', 'duration', 'img'].map(t => $(`inp-hotel-${t}-${i}`));
+                if (els.some(el => !el)) continue;
+                const [n, r, d, im] = els.map(e => e.value);
+                const pIdx = String(i).padStart(2, '0');
+                html += `
+                    <div class="hotel-card" style="border: 1px solid #eaeaea; border-radius: 8px; margin-bottom: 12px; background-color: #ffffff; display: flex; overflow: hidden;">
+                        <div style="width: 180px; min-height: 120px; background-image: url('${im}'); background-size: cover; background-position: center;"></div>
+                        <div style="flex: 1; padding: 15px; box-sizing: border-box; display: flex;">
+                            <div style="width: 35px; vertical-align: top;"><div style="width: 24px; height: 24px; background-color: #4F359B; color: #ffffff; border-radius: 50%; text-align: center; line-height: 24px; font-weight: bold; font-size: 11px;">${pIdx}</div></div>
+                            <div style="flex: 1;">
+                                <h3 style="margin: 0 0 6px 0; font-size: 14px; color: #111111; font-weight: bold;">${n}</h3>
+                                <table style="width: 100%; border-collapse: collapse; font-size: 12px; color: #555555;">
+                                    <tr style="height: 20px;"><td style="width: 90px; color: #888888; font-weight: bold;">• 객실 타입</td><td style="color: #222222; font-weight: bold;">${r}</td></tr>
+                                    <tr style="height: 20px;"><td style="color: #888888; font-weight: bold;">• 숙박 기간</td><td style="color: #222222;">${d}</td></tr>
+                                </table>
+                            </div>
+                        </div>
+                    </div>`;
+            }
+            $('view-hotels-box').innerHTML = html;
+        };
+
+        const renderIncludeExclude = () => {
+            $('view-inc-list').innerHTML = nlToListHTML($('inp-inc').value);
+            $('view-exc-list').innerHTML = nlToListHTML($('inp-exc').value);
+        };
+
+        const updateProposal = () => {
+            renderBasicInfo(); renderBanner(); renderFlights(); renderItinerary(); renderHotels(); renderIncludeExclude();
+        };
+
+        // --- [신규 기능] 템플릿 저장/불러오기 로직 ---
+        function updateTemplateList() {
+            const select = $('sel-template-list');
+            select.innerHTML = '<option value="">저장된 행사 선택</option>';
+            Object.keys(localStorage).filter(k => k.startsWith(TPL_PREFIX)).forEach(k => {
+                const tplName = k.replace(TPL_PREFIX, '');
+                const opt = document.createElement('option');
+                opt.value = k; opt.textContent = tplName;
+                select.appendChild(opt);
+            });
+        }
+
+        function saveTemplate() {
+            const tplName = $('inp-template-name').value.trim();
+            if (!tplName) return alert('저장할 행사명을 입력해주세요.');
+            
+            const data = {
+                basic: ['inp-client', 'inp-date', 'inp-destination', 'inp-attr', 'inp-price', 'inp-total-people', 'inp-inc', 'inp-exc', 'inp-staff', 'inp-phone'].reduce((acc, id) => ({ ...acc, [id]: $(id).value }), {}),
+                banner: { type: bannerImageType, url: $('inp-banner-img').value, pos: $('inp-banner-position').value, size: $('inp-banner-size').value, file: bannerUploadedBase64 },
+                flights: ['inp-air1-name', 'inp-air1-schedule', 'inp-air1-time', 'inp-air2-name', 'inp-air2-schedule', 'inp-air2-time'].reduce((acc, id) => ({ ...acc, [id]: $(id).value }), {}),
+                days: Array.from({length: dayCount}, (_, i) => $(`inp-day${i+1}`).value),
+                hotels: Array.from({length: hotelCount}, (_, i) => ({
+                    name: $(`inp-hotel-name-${i+1}`).value, room: $(`inp-hotel-room-${i+1}`).value,
+                    duration: $(`inp-hotel-duration-${i+1}`).value, img: $(`inp-hotel-img-${i+1}`).value
+                }))
+            };
+            
+            localStorage.setItem(TPL_PREFIX + tplName, JSON.stringify(data));
+            showToastNotification(`[${tplName}] 템플릿이 저장되었습니다.`);
+            $('inp-template-name').value = '';
+            updateTemplateList();
+        }
+
+        function loadTemplate() {
+            const key = $('sel-template-list').value;
+            if (!key) return alert('불러올 행사를 선택해주세요.');
+            
+            const data = JSON.parse(localStorage.getItem(key));
+            if(!data) return;
+
+            // 기본정보 및 항공권 텍스트값 복구
+            Object.entries(data.basic).forEach(([id, val]) => { if($(id)) $(id).value = val; });
+            Object.entries(data.flights).forEach(([id, val]) => { if($(id)) $(id).value = val; });
+
+            // 배너 정보 복구
+            switchImageType(data.banner.type);
+            $('inp-banner-img').value = data.banner.url;
+            $('inp-banner-position').value = data.banner.pos;
+            $('inp-banner-size').value = data.banner.size;
+            bannerUploadedBase64 = data.banner.file || '';
+
+            // 일차 배열 복구
+            $('day-fields-container').innerHTML = ''; dayCount = 0;
+            data.days.forEach(val => addDayField(val));
+
+            // 호텔 배열 복구
+            $('hotel-fields-container').innerHTML = ''; hotelCount = 0;
+            data.hotels.forEach(h => addHotelField(h.name, h.room, h.duration, h.img));
+
+            showToastNotification(`[${key.replace(TPL_PREFIX, '')}] 정보를 성공적으로 불러왔습니다.`);
+            updateProposal();
+        }
+
+        function deleteTemplate() {
+            const key = $('sel-template-list').value;
+            if (!key) return alert('삭제할 행사를 선택해주세요.');
+            if (confirm(`정말로 [${key.replace(TPL_PREFIX, '')}] 템플릿을 삭제하시겠습니까?`)) {
+                localStorage.removeItem(key);
+                showToastNotification('삭제되었습니다.');
+                updateTemplateList();
+            }
+        }
+
+        window.onload = function() {
+            $('inp-date').value = getTodayFormatted();
+
+            // 배열 매핑을 통한 초기 데이터 로드 최적화
+            const sampleDays = [
+                `📅 [1일차] 홍콩 도착 및 마카오 입성\n• ✈️ 홍콩 국제공항 도착 및 가이드 미팅\n• 🏙️ 소호 거리, 미드레벨 에스컬레이터, 타이쿤 문화예술센터 투어\n• 🚠 빅토리아 피크 투어 (피크트램 편도 탑승 포함)\n• 🚢 고속 페리를 이용하여 마카오 이동 후 호텔 체크인`,
+                `📅 [2일차] 마카오 세계문화유산 및 화려한 도시 탐방\n• 🏛️ 역사 지구 유산 순례 (카모에스 공원, 성바울 성당 유적지 등)\n• 🛍️ 세나도 광장, 육포/쿠키거리 미식 탐방, 펜하 성당 등\n• 🏨 베네시안 리조 내부 관람 및 자유시간\n• ⛲윈 팔래스 대형 분수쇼 관람 및 코타이 스트립 야경 만끽`,
+                `📅 [3일차] 마카오 감성 마을 & 순례 투어\n• ⛵ 콜로안 빌리지 산책, 성 사비에르 성당 순례 (대관미사 예정)\n• 🥮 로드 스토우즈 베이커리 본점 정통 에그타르트(1인 1개) 제공\n• 🏡 올드 타이파 빌리지, mint색 주택박물관, 카르모 성당 순례\n• 🌌 코타이 스트립 최고급 야경 투어 (더 런더너, 파리지앵 에펠탑 외관)`,
+                `📅 [4일차] 마카오 → 홍콩 국제공항 복귀 및 귀국\n• 🧳 호텔 체크아웃 후 가이드 미팅\n• 🌉 강주아오 대교(HZMB) 전용 셔틀 버스를 이용하여 홍콩공항으로 다이렉트 이동\n• 🛫 홍콩 국제공항 도착 후 탑승 수속 및 귀국 편 항공기 탑승`
+            ];
+            sampleDays.forEach(day => addDayField(day));
+            
+            addHotelField();
+            initRealtimeBridge();
+            updateTemplateList(); // 저장된 템플릿 목록 로드
+            updateProposal();
+        };
+    </script>
+</body>
+</html>
